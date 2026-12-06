@@ -1,0 +1,6 @@
+PASS blank+All = 6 items -> 6
+PASS LIBRARY case-insensitive -> [2]
+PASS audit AND Design = none -> []
+PASS Tech category -> [3,5]
+PASS xyz no match -> []
+PASS remote search -> [1,3,5,6]

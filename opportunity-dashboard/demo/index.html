@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Opportunity Board</title>
+<style>
+:root{--bg:#f6f7fb;--fg:#1b1b2f;--muted:#555a6e;--accent:#4b2a9b;--line:#c9cde0;--card:#fff;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14141f;--fg:#eceef8;--muted:#a8adc4;--accent:#b9a2ff;--line:#3a3d57;--card:#1d1d2c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#14141f;--fg:#eceef8;--muted:#a8adc4;--accent:#b9a2ff;--line:#3a3d57;--card:#1d1d2c;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg);line-height:1.5}
+header,main{max-width:60rem;margin:0 auto;padding:1rem}
+h1{margin:0;font-size:1.5rem}h3{margin:0 0 .25rem;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.skip{position:absolute;left:-999px}.skip:focus{left:1rem;top:1rem;background:var(--card);padding:.5rem;z-index:1}
+.filters{display:flex;flex-wrap:wrap;gap:1rem;align-items:end}
+.field{display:flex;flex-direction:column;gap:.25rem;flex:1 1 12rem;min-width:0}
+input[type=search],select{font:inherit;padding:.5rem;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg);width:100%}
+.check{display:flex;gap:.5rem;align-items:center;min-height:44px}
+.count,.meta{color:var(--muted)}
+.grid{list-style:none;padding:0;margin:0;display:grid;gap:1rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))}
+.card,.detail{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:1rem}
+.actions{display:flex;flex-wrap:wrap;gap:.5rem}
+button{font:inherit;min-height:44px;padding:.4rem .9rem;border:2px solid var(--accent);background:transparent;color:var(--accent);border-radius:6px;cursor:pointer}
+button[aria-pressed=true]{background:var(--accent);color:var(--bg)}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:.25rem 1rem}dd{margin:0}
+.empty{padding:1rem;border:1px dashed var(--line);border-radius:8px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useEffect, useRef } = React;
+const OPPORTUNITIES = [
+  { id: 1, title: 'Community poster', category: 'Design', mode: 'Remote', days: 7 },
+  { id: 2, title: 'Library cleanup', category: 'Data', mode: 'Campus', days: 14 },
+  { id: 3, title: 'Club website', category: 'Tech', mode: 'Remote', days: 21 },
+  { id: 4, title: 'Event operations', category: 'Business', mode: 'Campus', days: 7 },
+  { id: 5, title: 'Accessibility audit', category: 'Tech', mode: 'Remote', days: 10 },
+  { id: 6, title: 'Newsletter', category: 'Design', mode: 'Remote', days: 7 },
+];
+function filterOpportunities(items, query, category) {
+  const q = query.trim().toLowerCase();
+  return items.filter(o => (category === 'All' || o.category === category) &&
+    (!q || [o.title, o.category, o.mode].some(f => f.toLowerCase().includes(q))));
+}
+const CATEGORIES = ['All', ...new Set(OPPORTUNITIES.map(o => o.category))];
+const KEY = 'opportunity-board:saved';
+function read() {
+  try { const p = JSON.parse(localStorage.getItem(KEY)); return Array.isArray(p) ? p : []; } catch { return []; }
+}
+function useSavedIds() {
+  const [ids, setIds] = useState(read);
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(ids)); } catch {} }, [ids]);
+  const toggle = id => setIds(c => c.includes(id) ? c.filter(x => x !== id) : [...c, id]);
+  return [ids, toggle];
+}
+function SearchBox({ value, onChange }) {
+  return (<div className="field"><label htmlFor="search">Search opportunities</label>
+    <input id="search" type="search" value={value} onChange={e => onChange(e.target.value)} placeholder="e.g. website, remote" autoComplete="off" /></div>);
+}
+function CategoryFilter({ categories, value, onChange }) {
+  return (<div className="field"><label htmlFor="category">Category</label>
+    <select id="category" value={value} onChange={e => onChange(e.target.value)}>
+      {categories.map(c => <option key={c} value={c}>{c}</option>)}</select></div>);
+}
+function SaveButton({ o, isSaved, onToggleSave }) {
+  return (<button type="button" aria-pressed={isSaved} aria-label={`Save ${o.title}`} onClick={() => onToggleSave(o.id)}>{isSaved ? 'Saved' : 'Save'}</button>);
+}
+function OpportunityCard({ opportunity: o, isSaved, onToggleSave, onOpen }) {
+  return (<article className="card"><h3>{o.title}</h3>
+    <p className="meta">{o.category} · {o.mode} · {o.days} days</p>
+    <div className="actions">
+      <button type="button" data-open-id={o.id} aria-label={`View details for ${o.title}`} onClick={() => onOpen(o.id)}>View details</button>
+      <SaveButton o={o} isSaved={isSaved} onToggleSave={onToggleSave} /></div></article>);
+}
+function OpportunityDetail({ opportunity: o, isSaved, onToggleSave, onBack }) {
+  const ref = useRef(null);
+  useEffect(() => { ref.current && ref.current.focus(); }, []);
+  return (<section aria-labelledby="detail-title" className="detail">
+    <button type="button" onClick={onBack}>Back to list</button>
+    <h2 id="detail-title" tabIndex={-1} ref={ref}>{o.title}</h2>
+    <dl><dt>Category</dt><dd>{o.category}</dd><dt>Mode</dt><dd>{o.mode}</dd><dt>Duration</dt><dd>{o.days} days</dd></dl>
+    <SaveButton o={o} isSaved={isSaved} onToggleSave={onToggleSave} /></section>);
+}
+function App() {
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState('All');
+  const [selectedId, setSelectedId] = useState(null);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [savedIds, toggleSave] = useSavedIds();
+  const closeDetail = () => {
+    const id = selectedId; setSelectedId(null);
+    setTimeout(() => { const el = document.querySelector(`[data-open-id="${id}"]`); if (el) el.focus(); }, 0);
+  };
+  const selected = OPPORTUNITIES.find(o => o.id === selectedId);
+  let results = filterOpportunities(OPPORTUNITIES, query, category);
+  if (savedOnly) results = results.filter(o => savedIds.includes(o.id));
+  return (<>
+    <a className="skip" href="#main">Skip to content</a>
+    <header><h1>Opportunity Board</h1></header>
+    <main id="main">
+      {selected ? (
+        <OpportunityDetail opportunity={selected} isSaved={savedIds.includes(selected.id)} onToggleSave={toggleSave} onBack={closeDetail} />
+      ) : (<>
+        <div className="filters" role="search">
+          <SearchBox value={query} onChange={setQuery} />
+          <CategoryFilter categories={CATEGORIES} value={category} onChange={setCategory} />
+          <label className="check"><input type="checkbox" checked={savedOnly} onChange={e => setSavedOnly(e.target.checked)} /> Saved only ({savedIds.length})</label>
+        </div>
+        <p role="status" aria-live="polite" className="count">{results.length} {results.length === 1 ? 'opportunity' : 'opportunities'} shown</p>
+        {results.length === 0 ? (
+          <p className="empty">No opportunities match. Clear the search, choose “All” categories, or turn off “Saved only”.</p>
+        ) : (
+          <ul className="grid">{results.map(o => (
+            <li key={o.id}><OpportunityCard opportunity={o} isSaved={savedIds.includes(o.id)} onToggleSave={toggleSave} onOpen={setSelectedId} /></li>))}</ul>
+        )}
+      </>)}
+    </main></>);
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
